@@ -9,6 +9,8 @@ import {
   FORMAT_HINT,
   ForeignCurrencyHint,
   FOREIGN_CURRENCY_DOCS,
+  KleinbetragHint,
+  kleinbetragOhneAnschrift,
   ServiceHint,
   serviceHintIds,
   serviceHintState,
@@ -170,5 +172,40 @@ describe("Hinweis vor dem Festschreiben (#2108)", () => {
       "Vor dem Festschreiben: Firmendaten: IBAN fehlt; Kundennummer fehlt; Kunde fehlt.",
     );
     expect(vorFestschreibenText([], ["Kunde fehlt"])).toBe("Vor dem Festschreiben: Kunde fehlt.");
+  });
+});
+
+// Kleinbetragsrechnung ohne vollständige Anschrift (#3639): Hinweis statt der Meldung „Anschrift des Kunden unvollständig“
+describe("Hinweis zur Kleinbetragsrechnung", () => {
+  const ohneStrasse = { strasse: "", plz: "20457", ort: "Hamburg" };
+  const entwurf = {
+    kind: "rechnung",
+    variant: null,
+    format: "zugferd",
+    currency: "EUR",
+    gross: 1_999,
+    taxTreatment: "regulaer",
+    contact: ohneStrasse,
+  } as const;
+
+  it("gilt bis 250 € bei unvollständiger Anschrift, auch für Kleinunternehmer", () => {
+    expect(kleinbetragOhneAnschrift(entwurf)).toBe(true);
+    expect(kleinbetragOhneAnschrift({ ...entwurf, taxTreatment: "kleinunternehmer", gross: 25_000 })).toBe(true);
+  });
+
+  it("fehlt bei vollständiger Anschrift, ohne Kunden, im Angebot und über 250 €", () => {
+    expect(kleinbetragOhneAnschrift({ ...entwurf, contact: { ...ohneStrasse, strasse: "Hafenweg 3" } })).toBe(false);
+    expect(kleinbetragOhneAnschrift({ ...entwurf, contact: null })).toBe(false);
+    expect(kleinbetragOhneAnschrift({ ...entwurf, kind: "angebot" })).toBe(false);
+    expect(kleinbetragOhneAnschrift({ ...entwurf, gross: 25_001 })).toBe(false);
+    expect(kleinbetragOhneAnschrift({ ...entwurf, format: "xrechnung-cii" })).toBe(false);
+  });
+
+  it("steht leer bereit und nennt die Quelle, sobald er gilt", () => {
+    expect(renderToStaticMarkup(createElement(KleinbetragHint, { zeigen: false }))).not.toContain("§ 33");
+    const html = renderToStaticMarkup(createElement(KleinbetragHint, { zeigen: true }));
+    expect(html).toContain('aria-live="polite"');
+    expect(html).toContain("Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig");
+    expect(html).toContain("https://www.gesetze-im-internet.de/ustdv_1980/__33.html");
   });
 });
