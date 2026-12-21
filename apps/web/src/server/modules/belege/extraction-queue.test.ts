@@ -337,5 +337,20 @@ describe.skipIf(!testDatabaseUrl)("Warteschlange der KI-Auslesung (Postgres)", (
       await documents.runDueExtractionRetries();
       expect(service.requests).toHaveLength(3);
     });
+
+    it("eingereiht wird ein Versuch nur, wenn er beim Einreihen noch fällig ist, auch nach dem Takt von Hand gespeichert", async () => {
+      await wiederholen(5, 3);
+      service.reply(ausgelastet);
+      const { id } = await documents.uploadDocument(actor, jpeg(1));
+      // Der Zeitpunkt liegt noch in der Zukunft
+      expect(await queue.enqueue(queue.SYSTEM_ACTOR, [id], { retry: true })).toBe(0);
+
+      // Der Takt hat den Beleg als fällig gelesen, dann speichert ihn jemand von Hand, bevor er eingereiht ist
+      await faellig(id);
+      await documents.updateDocument(actor, id, VON_HAND);
+      expect(await queue.enqueue(queue.SYSTEM_ACTOR, [id], { retry: true })).toBe(0);
+      expect(await statusOf(id)).toMatchObject({ extractionStatus: "fehler", extractionAttempt: 1, extractionRetryAt: null });
+      expect(service.requests).toHaveLength(1);
+    });
   });
 });
