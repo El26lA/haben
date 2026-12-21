@@ -15,7 +15,7 @@ import { DatumFeld } from "./DatumFeld.tsx";
 // Felder der Karte „Rechnungsdaten“ bzw. „Angebotsdaten“ (InvoiceEditorDetails): Kunde, Daten und Zahlung, Steuer und Preise
 
 /** Kunde, Ansprechpartner und bei Abschlag oder Schlussrechnung das Angebot */
-export function InvoiceCustomerFields({ editor, territoryDescription }: { editor: InvoiceEditorModel; territoryDescription: string | undefined }) {
+export function InvoiceCustomerFields({ editor, customerDescription }: { editor: InvoiceEditorModel; customerDescription: string | undefined }) {
   const {
     chooseContact,
     chooseQuote,
@@ -35,7 +35,7 @@ export function InvoiceCustomerFields({ editor, territoryDescription }: { editor
   } = editor;
   return (
     <>
-      <Field label="Kunde" error={error("contact")} describedBy={territoryDescription} className="ek-kunde">
+      <Field label="Kunde" error={error("contact")} describedBy={customerDescription} className="ek-kunde">
         {(control) => (
           <ContactCombobox
             {...control}

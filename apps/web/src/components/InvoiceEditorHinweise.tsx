@@ -1,4 +1,4 @@
-import { leistungsdatum, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
+import { istKleinbetragsrechnung, leistungsdatum, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
 import { formatDate } from "../lib/format.ts";
 import { NewTabLink } from "./NewTabLink.tsx";
 
@@ -144,5 +144,40 @@ export function ForeignCurrencyHint({ currencyCode, rateInfo, quote = false }: {
       Leistungsmonats, sobald veröffentlicht. Kein GiroCode, keine Mahnung; Abschläge nur ohne deutsche Steuer oder als Teilleistung.{" "}
       <NewTabLink href={FOREIGN_CURRENCY_DOCS}>Rechnungen in Fremdwährung</NewTabLink>
     </span>
+  );
+}
+
+export const KLEINBETRAG_HINT_ID = "invoice-kleinbetrag-hint";
+const PARAGRAF_33 = "https://www.gesetze-im-internet.de/ustdv_1980/__33.html";
+
+/**
+ * Ob unter dem Kunden der Hinweis zur Kleinbetragsrechnung steht (#3639): Am Kontakt fehlt Straße, PLZ oder Ort, und der Beleg
+ * kommt nach `istKleinbetragsrechnung` ohne sie aus. Sonst meldet „Vor dem Festschreiben“ die unvollständige Anschrift.
+ */
+export function kleinbetragOhneAnschrift(editor: {
+  kind: string;
+  variant: string | null;
+  format: string;
+  currency: string;
+  gross: number;
+  taxTreatment: TaxTreatment;
+  contact: { strasse: string; plz: string; ort: string } | null;
+}): boolean {
+  const { contact } = editor;
+  if (editor.kind === "angebot" || !contact) return false;
+  const unvollstaendig = [contact.strasse, contact.plz, contact.ort].some((feld) => !feld.trim());
+  return unvollstaendig && istKleinbetragsrechnung(editor);
+}
+
+/** Steht leer bereit und sagt den Satz an, sobald er gilt, etwa nach dem Wählen des Kunden oder einer Änderung des Betrags */
+export function KleinbetragHint({ zeigen }: { zeigen: boolean }) {
+  return (
+    <div id={KLEINBETRAG_HINT_ID} className="field-hint" aria-live="polite" style={{ gridColumn: "1 / -1" }}>
+      {zeigen && (
+        <>
+          Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig (<NewTabLink href={PARAGRAF_33}>§ 33 UStDV</NewTabLink>).
+        </>
+      )}
+    </div>
   );
 }
