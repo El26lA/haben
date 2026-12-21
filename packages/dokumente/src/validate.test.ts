@@ -106,6 +106,24 @@ describe("Kleinbetragsrechnung ohne vollständige Anschrift des Kunden (#3639)",
     expect(validateForFormat({ ...doc, seller: sampleSeller })).toContain("Anschrift des Kunden unvollständig");
   });
 
+  // Die Grenze ist ein Eurobetrag: In Fremdwährung gilt die Ausnahme nicht (kleinbetragsrechnung.ts)
+  it("bleibt bei 19,99 USD bei der Meldung", () => {
+    const doc = { ...sampleDocument({ buyer: ohneStrasse, lines: klein }), currency: "USD" };
+    expect(validateForFormat(doc)).toContain("Anschrift des Kunden unvollständig");
+  });
+
+  // Leistung 1.000,00 € netto + 19 % = 1.190,00 €, abzüglich Abschlag 900,00 € netto + 19 % = 1.071,00 €: bleiben 119,00 €.
+  // Der Gesamtbetrag der Leistung liegt über 250 €, deshalb nie bei einer Schlussrechnung (kleinbetragsrechnung.ts)
+  it("bleibt bei einer Schlussrechnung über 119,00 € (Leistung 1.190,00 €) bei der Meldung", () => {
+    const lines: InvoiceLineInput[] = [
+      { description: "Leistung", quantity: 1000, unit: "Psch.", unitPrice: 100_000, taxRate: 1900 },
+      { description: "Abzüglich Abschlagsrechnung 2026-030", quantity: 1000, unit: "Psch.", unitPrice: -90_000, taxRate: 1900 },
+    ];
+    const doc = { ...sampleDocument({ buyer: ohneStrasse, lines }), variant: "schluss" as const, deducted: [{ number: "2026-030", issueDate: "2026-09-15" }] };
+    expect(doc.totals.gross).toBe(11_900);
+    expect(validateForFormat(doc)).toContain("Anschrift des Kunden unvollständig");
+  });
+
   // § 33 Satz 3 UStDV: nicht bei innergemeinschaftlicher Lieferung (§ 6a UStG) und Leistungen nach § 13b UStG
   it.each(["reverse_charge", "bauleistung_13b", "ig_lieferung"] as const)("bleibt bei %s bei der Meldung", (taxTreatment) => {
     const buyer = { ...ohneStrasse, ustId: "DE123456788" };
