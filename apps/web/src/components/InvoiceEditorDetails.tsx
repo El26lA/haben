@@ -9,15 +9,7 @@ import { Field } from "./Field.tsx";
 import { Select } from "./Select.tsx";
 import { InvoiceCustomerFields, InvoiceDateFields } from "./InvoiceEditorFields.tsx";
 import { VatTerritoryHint } from "./VatTerritoryHint.tsx";
-import {
-  ForeignCurrencyHint,
-  KLEINBETRAG_HINT_ID,
-  KleinbetragHint,
-  kleinbetragOhneAnschrift,
-  ServiceHint,
-  serviceHintIds,
-  serviceHintState,
-} from "./InvoiceEditorHinweise.tsx";
+import { ForeignCurrencyHint, ServiceHint, serviceHintIds, serviceHintState } from "./InvoiceEditorHinweise.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
 // Karte „Rechnungsdaten“ bzw. „Angebotsdaten“: nur, was jeder Beleg braucht (Kunde, Datum, Leistung); alles mit guter Vorgabe
@@ -31,11 +23,9 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
     currencyCode,
     editable,
     error,
-    format,
     hasIssueDate,
     issueDate,
     kind,
-    previewGross,
     quote,
     serviceFrom,
     serviceTo,
@@ -48,19 +38,15 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
   const serviceHint = serviceHintState({ kind, variant, advanceType, currency: currencyCode, taxTreatment });
   const serviceHintFor = serviceHintIds(serviceHint);
   const territoryDescription = editable && vatTerritory(contact?.land, contact?.plz, contact?.vatTerritory) ? TERRITORY_HINT_ID : undefined;
-  const kleinbetrag = editable && kleinbetragOhneAnschrift({ kind, variant, format, currency: currencyCode, gross: previewGross, taxTreatment, contact });
-  const customerDescription = [territoryDescription, kleinbetrag ? KLEINBETRAG_HINT_ID : undefined].filter(Boolean).join(" ") || undefined;
   return (
     <section className="card card-editor" aria-labelledby="details-heading">
       <h2 id="details-heading">{quote ? "Angebotsdaten" : "Rechnungsdaten"}</h2>
       <EditorHeaderGrid>
-        <InvoiceCustomerFields editor={editor} customerDescription={customerDescription} />
+        <InvoiceCustomerFields editor={editor} territoryDescription={territoryDescription} />
         <InvoiceDateFields editor={editor} />
         {/* Unter Kunde und Datum, nicht im zugeklappten Abschnitt „Steuer“: Er betrifft die Anschrift des Kunden. Steht leer
             schon da, bevor ein Kunde im Sondergebiet gewählt ist, damit der Screenreader ihn ansagt (#3156) */}
         {editable && <VatTerritoryHint id={TERRITORY_HINT_ID} country={contact?.land} postalCode={contact?.plz} confirmed={contact?.vatTerritory} />}
-        {/* Wie der Hinweis zum Sondergebiet: unter dem Kunden, dessen Anschrift er betrifft (#3639) */}
-        {editable && <KleinbetragHint zeigen={kleinbetrag} />}
         <Field label="Leistung von" describedBy={serviceHintFor.von} error={error("serviceFrom")} className="ek-datum ek-leistung">
           {(control) => (
             <DatumFeld

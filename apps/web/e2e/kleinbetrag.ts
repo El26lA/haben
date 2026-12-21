@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { bestaetigen, kundeWaehlen } from "./einrichtung.ts";
-import { hinweisErscheint, leerOhneAbstand } from "./hinweis-ansage.ts";
+import { hinweisErscheint, hinweisPlatz, leerOhneAbstand } from "./hinweis-ansage.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufSeite } from "./warten.ts";
 
@@ -18,14 +18,14 @@ export async function kleinbetragOhneAnschriftPruefen(page: Page) {
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
 
   await gehe(page, "/rechnungen/neu");
-  // Steht leer bereit, ohne Platz zu nehmen, und erscheint im selben Knoten, damit der Screenreader ihn ansagt
-  const platz = page.locator("#invoice-kleinbetrag-hint");
-  await leerOhneAbstand(platz);
   await bezeichnungFeld(page, 1).fill("Fachbuch");
   await page.getByLabel("Menge Position 1", { exact: true }).fill("1");
   const preis = page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/);
   await preis.fill("16,80");
+  // Hinweis am Feld „Kunde“: steht leer bereit und erscheint im selben Knoten, damit der Screenreader ihn ansagt
   const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
+  const platz = hinweisPlatz(kunde);
+  await leerOhneAbstand(platz);
   const text = /^Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig \(§ 33 UStDV\)\.$/;
   await hinweisErscheint(platz, () => kundeWaehlen(page, `${name} · Hamburg`), text, [kunde]);
 

@@ -9,7 +9,7 @@ import {
   FORMAT_HINT,
   ForeignCurrencyHint,
   FOREIGN_CURRENCY_DOCS,
-  KleinbetragHint,
+  KLEINBETRAG_HINWEIS,
   kleinbetragOhneAnschrift,
   ServiceHint,
   serviceHintIds,
@@ -201,10 +201,7 @@ describe("Hinweis zur Kleinbetragsrechnung", () => {
     expect(kleinbetragOhneAnschrift({ ...entwurf, format: "xrechnung-cii" })).toBe(false);
   });
 
-  it("steht leer bereit und nennt den Paragrafen, sobald er gilt", () => {
-    expect(renderToStaticMarkup(createElement(KleinbetragHint, { zeigen: false }))).not.toContain("§ 33");
-    const html = renderToStaticMarkup(createElement(KleinbetragHint, { zeigen: true }));
-    expect(html).toContain('aria-live="polite"');
-    expect(html).toContain("Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig (§ 33 UStDV).");
+  it("nennt erst die Folge, dann den Paragrafen", () => {
+    expect(KLEINBETRAG_HINWEIS).toBe("Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig (§ 33 UStDV).");
   });
 });

@@ -147,11 +147,13 @@ export function ForeignCurrencyHint({ currencyCode, rateInfo, quote = false }: {
   );
 }
 
-export const KLEINBETRAG_HINT_ID = "invoice-kleinbetrag-hint";
+/** Hinweis am Feld „Kunde“, wenn eine Kleinbetragsrechnung ohne vollständige Anschrift auskommt (#3639) */
+export const KLEINBETRAG_HINWEIS = "Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig (§ 33 UStDV).";
 
 /**
- * Ob unter dem Kunden der Hinweis zur Kleinbetragsrechnung steht (#3639): Am Kontakt fehlt Straße, PLZ oder Ort, und der Beleg
- * kommt nach `istKleinbetragsrechnung` ohne sie aus. Sonst meldet „Vor dem Festschreiben“ die unvollständige Anschrift.
+ * Ob am Kunden der Hinweis zur Kleinbetragsrechnung steht (#3639): Am Kontakt fehlt Straße, PLZ oder Ort, und der Beleg kommt
+ * nach `istKleinbetragsrechnung` ohne sie aus (https://www.gesetze-im-internet.de/ustdv_1980/__33.html). Sonst meldet „Vor dem
+ * Festschreiben“ die unvollständige Anschrift.
  */
 export function kleinbetragOhneAnschrift(editor: {
   kind: string;
@@ -166,16 +168,4 @@ export function kleinbetragOhneAnschrift(editor: {
   if (editor.kind === "angebot" || !contact) return false;
   const unvollstaendig = [contact.strasse, contact.plz, contact.ort].some((feld) => !feld.trim());
   return unvollstaendig && istKleinbetragsrechnung(editor);
-}
-
-/**
- * Steht leer bereit und sagt den Satz an, sobald er gilt, etwa nach dem Wählen des Kunden oder einer Änderung des Betrags.
- * https://www.gesetze-im-internet.de/ustdv_1980/__33.html
- */
-export function KleinbetragHint({ zeigen }: { zeigen: boolean }) {
-  return (
-    <div id={KLEINBETRAG_HINT_ID} className="field-hint" aria-live="polite" style={{ gridColumn: "1 / -1" }}>
-      {zeigen && "Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig (§ 33 UStDV)."}
-    </div>
-  );
 }
