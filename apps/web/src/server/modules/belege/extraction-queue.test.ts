@@ -11,6 +11,28 @@ import { completion, startTestService, type RecordedRequest, type TestService } 
 const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 1, 2, 3];
 const jpeg = (marker: number) => ({ bytes: new Uint8Array([...JPEG, marker]), filename: `beleg-${marker}.jpg` });
 
+const OHNE_GRENZEN = { maxTokensPerRequest: null, requestsPerMinute: null, tokensPerMinute: null, maxParallel: 1, retryMinutes: null, retryAttempts: null };
+
+/** Ein Beleg, von Hand ausgefüllt und gespeichert */
+const VON_HAND = {
+  supplierName: "Baumarkt Lindenhof",
+  supplierUstId: "",
+  invoiceNumber: "K-17",
+  documentDate: "2026-12-20",
+  dueDate: null,
+  category: null,
+  ownAccountId: null,
+  payment: "bank",
+  note: "",
+  privateShare: 0,
+  reverseCharge: null,
+  currency: "EUR",
+  exchangeRate: null,
+  positions: [],
+  amounts: [],
+  statedGross: null,
+} as unknown as Parameters<typeof import("./documents.ts").updateDocument>[2];
+
 const ANSWER = {
   lieferant: "Telekom Deutschland GmbH",
   lieferantUstId: "DE123475223",
@@ -128,14 +150,21 @@ describe.skipIf(!testDatabaseUrl)("Warteschlange der KI-Auslesung (Postgres)", (
   });
 
   it("größer als die Grenze je Anfrage: nicht gesendet, der Grund steht am Beleg", async () => {
-    await stammdaten.saveExtractionLimits(actor, { maxTokensPerRequest: 100, requestsPerMinute: null, tokensPerMinute: null, maxParallel: 1 });
+    await stammdaten.saveExtractionLimits(actor, { ...OHNE_GRENZEN, maxTokensPerRequest: 100 });
     const { id } = await documents.uploadDocument(actor, jpeg(7));
     expect(service.requests).toHaveLength(0);
     const doc = await statusOf(id);
     expect(doc.extractionStatus).toBe("fehler");
     expect(doc.extractionError).toMatch(/100 Tokens je Anfrage.*nicht gesendet/);
     expect(doc.extractionQueuePosition).toBeNull();
-    expect(await queue.loadExtractionLimits()).toEqual({ maxTokensPerRequest: 100, requestsPerMinute: null, tokensPerMinute: null, maxParallel: 1 });
+    expect(await queue.loadExtractionLimits()).toEqual({
+      maxTokensPerRequest: 100,
+      requestsPerMinute: null,
+      tokensPerMinute: null,
+      maxParallel: 1,
+      retryMinutes: null,
+      retryAttempts: null,
+    });
   });
 
   it("„ausgelastet“ (HTTP 429): Fehler am Beleg, keine weitere Anfrage für ihn; die übrigen laufen weiter", async () => {
@@ -173,5 +202,110 @@ describe.skipIf(!testDatabaseUrl)("Warteschlange der KI-Auslesung (Postgres)", (
     });
     expect(most).toBe(2);
     for (const id of ids) expect((await statusOf(id)).extractionStatus).toBe("fertig");
+  });
+
+  describe("erneut auslesen nach einem vorübergehenden Fehler (#3627)", () => {
+    const ausgelastet = () => ({ status: 429, body: { error: { message: "Rate limit" } } });
+
+    /** Wartezeit und Höchstzahl wie in der Karte „Grenzen der Belegauslesung“ */
+    const wiederholen = (retryMinutes: number | null, retryAttempts: number | null) =>
+      stammdaten.saveExtractionLimits(actor, { ...OHNE_GRENZEN, retryMinutes, retryAttempts });
+
+    /** Wie nach Ablauf der Wartezeit: Der nächste Versuch ist fällig */
+    const faellig = (id: string) => sql`update documents set extraction_retry_at = now() - interval '1 second' where id = ${id}`;
+
+    it("„ausgelastet“: Fehler am Beleg, der nächste Versuch nach der Wartezeit, zu sehen am Beleg und im Überblick", async () => {
+      await wiederholen(5, 3);
+      service.reply(ausgelastet);
+      const vorher = Date.now();
+      const { id } = await documents.uploadDocument(actor, jpeg(1));
+      const doc = await statusOf(id);
+      expect(doc).toMatchObject({ extractionStatus: "fehler", extractionError: expect.stringMatching(/ausgelastet/), extractionAttempt: 1 });
+      const um = doc.extractionRetryAt!.getTime();
+      expect(um).toBeGreaterThanOrEqual(vorher + 5 * 60_000 - 1_000);
+      expect(um).toBeLessThanOrEqual(Date.now() + 5 * 60_000 + 1_000);
+      expect(await queue.nextExtractionAttempt(id)).toEqual({ attempt: 2, of: 3, at: doc.extractionRetryAt });
+      expect(await queue.queueOverview()).toMatchObject({ failed: 0, retrying: 1, nextRetryAt: doc.extractionRetryAt });
+      expect(await queue.loadExtractionLimits()).toMatchObject({ retryMinutes: 5, retryAttempts: 3 });
+    });
+
+    it("vor der Wartezeit kommt nichts; danach höchstens so viele Versuche wie eingestellt, der letzte Fehler bleibt", async () => {
+      await wiederholen(5, 3);
+      service.reply(ausgelastet);
+      const { id } = await documents.uploadDocument(actor, jpeg(1));
+      await documents.runDueExtractionRetries();
+      expect(service.requests).toHaveLength(1);
+
+      await faellig(id);
+      await documents.runDueExtractionRetries();
+      expect(service.requests).toHaveLength(2);
+      expect(await statusOf(id)).toMatchObject({ extractionStatus: "fehler", extractionAttempt: 2, extractionRetryAt: expect.any(Date) });
+
+      await faellig(id);
+      await documents.runDueExtractionRetries();
+      expect(service.requests).toHaveLength(3);
+      expect(await statusOf(id)).toMatchObject({ extractionStatus: "fehler", extractionAttempt: 3, extractionRetryAt: null });
+      expect(await queue.nextExtractionAttempt(id)).toBeNull();
+      expect(await queue.queueOverview()).toMatchObject({ failed: 1, retrying: 0, nextRetryAt: null });
+
+      await documents.runDueExtractionRetries();
+      expect(service.requests).toHaveLength(3);
+    });
+
+    it("gelingt der zweite Versuch, ist der Beleg ausgelesen", async () => {
+      await wiederholen(5, 3);
+      service.reply((_, index) => (index === 0 ? ausgelastet() : { body: completion(JSON.stringify(ANSWER)) }));
+      const { id } = await documents.uploadDocument(actor, jpeg(1));
+      await faellig(id);
+      await documents.runDueExtractionRetries();
+      expect(await statusOf(id)).toMatchObject({ extractionStatus: "fertig", extractionRetryAt: null });
+    });
+
+    it("ein dauerhafter Fehler (Schlüssel abgelehnt) wird nicht wiederholt", async () => {
+      await wiederholen(5, 3);
+      service.reply(() => ({ status: 401, body: { error: { message: "invalid key" } } }));
+      const { id } = await documents.uploadDocument(actor, jpeg(1));
+      expect(await statusOf(id)).toMatchObject({ extractionStatus: "fehler", extractionRetryAt: null });
+    });
+
+    it("ohne Wartezeit und Höchstzahl wie bisher: kein zweiter Versuch", async () => {
+      service.reply(ausgelastet);
+      const { id } = await documents.uploadDocument(actor, jpeg(1));
+      expect(await statusOf(id)).toMatchObject({ extractionStatus: "fehler", extractionRetryAt: null });
+      expect(await queue.nextExtractionAttempt(id)).toBeNull();
+    });
+
+    it("angehalten wartet auch die Wiederholung; fortgesetzt kommt sie dran", async () => {
+      await wiederholen(5, 3);
+      service.reply(ausgelastet);
+      const { id } = await documents.uploadDocument(actor, jpeg(1));
+      await faellig(id);
+      await stammdaten.setExtractionPaused(actor, true);
+      await documents.runDueExtractionRetries();
+      expect(service.requests).toHaveLength(1);
+      expect((await statusOf(id)).extractionRetryAt).not.toBeNull();
+
+      await stammdaten.setExtractionPaused(actor, false);
+      await documents.runDueExtractionRetries();
+      expect(service.requests).toHaveLength(2);
+    });
+
+    it("von Hand neu auslesen zählt von vorn; von Hand gespeichert wird nicht mehr wiederholt", async () => {
+      await wiederholen(5, 2);
+      service.reply(ausgelastet);
+      const { id } = await documents.uploadDocument(actor, jpeg(1));
+      await faellig(id);
+      await documents.runDueExtractionRetries();
+      expect(await statusOf(id)).toMatchObject({ extractionAttempt: 2, extractionRetryAt: null });
+
+      const { work } = await documents.reextractQueued(actor, id);
+      await work;
+      expect(await statusOf(id)).toMatchObject({ extractionAttempt: 1, extractionRetryAt: expect.any(Date) });
+
+      await documents.updateDocument(actor, id, VON_HAND);
+      expect((await statusOf(id)).extractionRetryAt).toBeNull();
+      await documents.runDueExtractionRetries();
+      expect(service.requests).toHaveLength(3);
+    });
   });
 });
