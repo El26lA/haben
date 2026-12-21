@@ -201,11 +201,10 @@ describe("Hinweis zur Kleinbetragsrechnung", () => {
     expect(kleinbetragOhneAnschrift({ ...entwurf, format: "xrechnung-cii" })).toBe(false);
   });
 
-  it("steht leer bereit und nennt die Quelle, sobald er gilt", () => {
+  it("steht leer bereit und nennt den Paragrafen, sobald er gilt", () => {
     expect(renderToStaticMarkup(createElement(KleinbetragHint, { zeigen: false }))).not.toContain("§ 33");
     const html = renderToStaticMarkup(createElement(KleinbetragHint, { zeigen: true }));
     expect(html).toContain('aria-live="polite"');
-    expect(html).toContain("Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig");
-    expect(html).toContain("https://www.gesetze-im-internet.de/ustdv_1980/__33.html");
+    expect(html).toContain("Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig (§ 33 UStDV).");
   });
 });

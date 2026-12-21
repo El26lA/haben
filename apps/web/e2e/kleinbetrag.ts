@@ -28,7 +28,6 @@ export async function kleinbetragOhneAnschriftPruefen(page: Page) {
   const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
   const text = /^Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig \(§ 33 UStDV\)\.$/;
   await hinweisErscheint(platz, () => kundeWaehlen(page, `${name} · Hamburg`), text, [kunde]);
-  await expect(platz.getByRole("link", { name: "§ 33 UStDV" })).toHaveAttribute("href", "https://www.gesetze-im-internet.de/ustdv_1980/__33.html");
 
   // Über 250 € gilt die Ausnahme nicht: Der Hinweis geht, beim Festschreiben meldet Haben die Anschrift
   await preis.fill("300,00");

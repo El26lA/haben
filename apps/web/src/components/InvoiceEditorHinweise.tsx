@@ -148,7 +148,6 @@ export function ForeignCurrencyHint({ currencyCode, rateInfo, quote = false }: {
 }
 
 export const KLEINBETRAG_HINT_ID = "invoice-kleinbetrag-hint";
-const PARAGRAF_33 = "https://www.gesetze-im-internet.de/ustdv_1980/__33.html";
 
 /**
  * Ob unter dem Kunden der Hinweis zur Kleinbetragsrechnung steht (#3639): Am Kontakt fehlt Straße, PLZ oder Ort, und der Beleg
@@ -169,15 +168,14 @@ export function kleinbetragOhneAnschrift(editor: {
   return unvollstaendig && istKleinbetragsrechnung(editor);
 }
 
-/** Steht leer bereit und sagt den Satz an, sobald er gilt, etwa nach dem Wählen des Kunden oder einer Änderung des Betrags */
+/**
+ * Steht leer bereit und sagt den Satz an, sobald er gilt, etwa nach dem Wählen des Kunden oder einer Änderung des Betrags.
+ * https://www.gesetze-im-internet.de/ustdv_1980/__33.html
+ */
 export function KleinbetragHint({ zeigen }: { zeigen: boolean }) {
   return (
     <div id={KLEINBETRAG_HINT_ID} className="field-hint" aria-live="polite" style={{ gridColumn: "1 / -1" }}>
-      {zeigen && (
-        <>
-          Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig (<NewTabLink href={PARAGRAF_33}>§ 33 UStDV</NewTabLink>).
-        </>
-      )}
+      {zeigen && "Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig (§ 33 UStDV)."}
     </div>
   );
 }
