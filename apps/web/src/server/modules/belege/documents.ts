@@ -14,7 +14,18 @@ import { describeExtractionError, extractDocument, extractionAvailable, type Ext
 import { KEIN_BELEG_HINWEIS } from "./extraction-schema.ts";
 import { datumAusDateiname, ohneBelegdaten } from "./kein-beleg.ts";
 import { isPaused, type RequestGate } from "./extraction-limits.ts";
-import { enqueue, isRunning, kick, requeueInterrupted, SYSTEM_ACTOR } from "./extraction-queue.ts";
+import {
+  enqueue,
+  failExtraction,
+  isRunning,
+  kick,
+  requeueInterrupted,
+  runDueRetries,
+  setExtractionState,
+  startRetries,
+  SYSTEM_ACTOR,
+} from "./extraction-queue.ts";
+import { isTransient } from "./extraction-retry.ts";
 import { loadFile, sniff } from "../../storage.ts";
 import type { DocumentReference } from "./external-reference.ts";
 import { documentFileProblem } from "./belegdatei.ts";
@@ -176,16 +187,6 @@ function textLinesOf(bytes: Uint8Array, kind: string) {
   return kind === "pdf" ? pdfTextLines(bytes) : Promise.resolve(null);
 }
 
-async function setExtractionState(actor: string, id: string, status: "fehler" | "wartet", error: string | null) {
-  await withActor(actor, (tx) =>
-    tx
-      .update(schema.documents)
-      // Nur ein wartender Beleg behält seinen Platz in der Warteschlange
-      .set({ extractionStatus: status, extractionError: error, ...(status === "wartet" ? {} : { extractionQueuePosition: null }), updatedAt: new Date() })
-      .where(and(eq(schema.documents.id, id), sql`${schema.documents.lockedAt} is null`)),
-  );
-}
-
 /**
  * Reiht Belege zur KI-Auslesung ein (extraction-queue.ts) und stößt die Warteschlange an; mit `first` vor allen
  * Wartenden. Gibt die Zahl der eingereihten Belege und den Durchgang zurück, der sie ausliest.
@@ -209,6 +210,10 @@ export async function resumeExtractionQueue(): Promise<void> {
   await requeueInterrupted();
   await kick(extractQueued);
 }
+
+/** Fällige Wiederholungen nach einem vorübergehenden Fehler (#3627) jetzt einreihen, und jede Minute ab dem Start */
+export const runDueExtractionRetries = () => runDueRetries(extractQueued);
+export const startExtractionRetries = () => startRetries(extractQueued);
 
 /** Ein Beleg aus der Warteschlange, schon auf „läuft“; Fehler stehen danach am Beleg */
 async function extractQueued(id: string, gate: RequestGate): Promise<void> {
@@ -249,7 +254,7 @@ async function extractQueued(id: string, gate: RequestGate): Promise<void> {
   } catch (error) {
     // Angehalten, während die Anfrage auf ihren Platz in den Grenzen wartete: Der Beleg wartet an seinem Platz weiter
     if (isPaused(error)) await setExtractionState(SYSTEM_ACTOR, id, "wartet", null);
-    else await setExtractionState(SYSTEM_ACTOR, id, "fehler", describeExtractionError(error));
+    else await failExtraction(id, doc.extractionAttempt, describeExtractionError(error), isTransient(error));
   }
 }
 

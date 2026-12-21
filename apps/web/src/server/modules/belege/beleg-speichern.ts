@@ -99,6 +99,8 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
         ? { extraction: sql`${schema.documents.extraction} - 'keinBeleg'`, extractionError: ohneKeinBelegHinweis(previous.extractionError) }
         : {}),
       ...extractionNachSpeichern(previous, amounts.length > 0, lautBelegVerworfen),
+      // Von Hand gespeichert: Ein ausstehender Versuch der KI (#3627) überschriebe die Felder, er entfällt
+      extractionRetryAt: null,
       updatedAt: new Date(),
     })
     .where(eq(schema.documents.id, id));

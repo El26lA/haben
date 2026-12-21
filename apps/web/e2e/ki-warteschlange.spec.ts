@@ -247,12 +247,12 @@ test("Erneut auslesen nach einer Wartezeit (#3627): Einstellung in der Karte, n�
   await gehe(page, "/belege");
   await page.locator("input[type=file][multiple]").setInputFiles([foto(5)]);
   await expect(zeile("beleg-5.jpg")).toContainText("Pr체fen");
-  await expect(leiste()).toContainText(/n채chster Versuch um \d\d:\d\d f체r 1 Beleg/);
+  await expect(leiste()).toContainText(/n채chster Versuch um \d\d:\d\d Uhr f체r 1 Beleg/);
   await expect(leiste()).not.toContainText("fehlgeschlagen");
   expect(await axeVerstoesse(page), "Belegliste mit ausstehendem Versuch").toEqual([]);
 
   await zeile("beleg-5.jpg").click();
-  await expect(page.getByRole("status").filter({ hasText: "ausgelastet" })).toContainText(/Haben liest ihn um \d\d:\d\d erneut aus \(Versuch 2 von 3\)\./);
+  await expect(page.getByRole("status").filter({ hasText: "ausgelastet" })).toContainText(/Haben liest ihn um \d\d:\d\d Uhr erneut aus \(Versuch 2 von 3\)\./);
   expect(await axeVerstoesse(page), "Beleg mit ausstehendem Versuch").toEqual([]);
   ausgelastet.clear();
 });

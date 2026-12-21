@@ -70,6 +70,11 @@ async function requestTokens(bytes: Uint8Array, pdf: boolean, schemaChars: numbe
 }
 
 /** Meldung für Fehler des Anthropic-SDK; null, wenn es keiner ist */
+/** Ausgelastet, keine Verbindung (auch Zeitüberschreitung) oder Fehler des Dienstes (5xx, auch 529 „overloaded“): vorübergehend (#3627) */
+export function isTransientAnthropicError(error: unknown): boolean {
+  return error instanceof Anthropic.RateLimitError || error instanceof Anthropic.APIConnectionError || error instanceof Anthropic.InternalServerError;
+}
+
 export function describeAnthropicError(error: unknown): string | null {
   if (error instanceof Anthropic.AuthenticationError) return "Der Anthropic-API-Schlüssel ist ungültig.";
   if (error instanceof Anthropic.RateLimitError) return "Die KI ist gerade ausgelastet. Bitte später erneut auslesen.";

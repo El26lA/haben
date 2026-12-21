@@ -110,7 +110,7 @@ describe.skipIf(!testDatabaseUrl)("Warteschlange der KI-Auslesung (Postgres)", (
     expect(service.requests).toHaveLength(0);
     const list = await belegliste.listDocuments();
     expect(list.map((d) => [d.id, d.extractionStatus])).toEqual([...ids].reverse().map((id) => [id, "wartet"]));
-    expect(await queue.queueOverview()).toEqual({ waiting: 3, running: 0, failed: 0, paused: true });
+    expect(await queue.queueOverview()).toEqual({ waiting: 3, running: 0, failed: 0, retrying: 0, nextRetryAt: null, paused: true });
 
     await resume();
     expect(service.requests.map(markerOf)).toEqual([3, 2, 1]);
@@ -118,7 +118,7 @@ describe.skipIf(!testDatabaseUrl)("Warteschlange der KI-Auslesung (Postgres)", (
     expect((await belegliste.listDocuments()).map((d) => d.id)).toEqual([...ids].reverse());
     for (const id of ids)
       expect(await statusOf(id)).toMatchObject({ extractionStatus: "fertig", extractionQueuePosition: null, supplierName: "Telekom Deutschland GmbH" });
-    expect(await queue.queueOverview()).toEqual({ waiting: 0, running: 0, failed: 0, paused: false });
+    expect(await queue.queueOverview()).toEqual({ waiting: 0, running: 0, failed: 0, retrying: 0, nextRetryAt: null, paused: false });
   });
 
   it("neu auslesen in der Reihenfolge des Klicks; wartende behalten ihren Platz, ein einzelner Beleg kommt zuerst", async () => {
