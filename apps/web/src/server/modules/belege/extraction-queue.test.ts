@@ -63,6 +63,7 @@ describe.skipIf(!testDatabaseUrl)("Warteschlange der KI-Auslesung (Postgres)", (
   let belegliste: typeof import("./belegliste.ts");
   let queue: typeof import("./extraction-queue.ts");
   let stammdaten: typeof import("../stammdaten/index.ts");
+  let belege: typeof import("./index.ts");
   let service: TestService;
   let sql: postgres.Sql;
   const actor = "test-user";
@@ -75,6 +76,7 @@ describe.skipIf(!testDatabaseUrl)("Warteschlange der KI-Auslesung (Postgres)", (
     belegliste = await import("./belegliste.ts");
     queue = await import("./extraction-queue.ts");
     stammdaten = await import("../stammdaten/index.ts");
+    belege = await import("./index.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -273,6 +275,34 @@ describe.skipIf(!testDatabaseUrl)("Warteschlange der KI-Auslesung (Postgres)", (
       const { id } = await documents.uploadDocument(actor, jpeg(1));
       expect(await statusOf(id)).toMatchObject({ extractionStatus: "fehler", extractionRetryAt: null });
       expect(await queue.nextExtractionAttempt(id)).toBeNull();
+    });
+
+    it("ein abgelegter Beleg wird nicht wieder ausgelesen und zeigt keinen nächsten Versuch", async () => {
+      await wiederholen(5, 3);
+      service.reply(ausgelastet);
+      const { id } = await documents.uploadDocument(actor, jpeg(1));
+      await belege.ablegenDocument(actor, id);
+      await faellig(id);
+      expect(await queue.nextExtractionAttempt(id)).toBeNull();
+      expect(await queue.queueOverview()).toMatchObject({ retrying: 0, nextRetryAt: null });
+      await documents.runDueExtractionRetries();
+      expect(service.requests).toHaveLength(1);
+    });
+
+    it("eine gesenkte Höchstzahl gilt auch für einen schon geplanten Versuch", async () => {
+      await wiederholen(5, 3);
+      service.reply(ausgelastet);
+      const { id } = await documents.uploadDocument(actor, jpeg(1));
+      await faellig(id);
+      await documents.runDueExtractionRetries();
+      expect(await statusOf(id)).toMatchObject({ extractionAttempt: 2, extractionRetryAt: expect.any(Date) });
+
+      await wiederholen(5, 2);
+      await faellig(id);
+      expect(await queue.nextExtractionAttempt(id)).toBeNull();
+      expect(await queue.queueOverview()).toMatchObject({ failed: 1, retrying: 0, nextRetryAt: null });
+      await documents.runDueExtractionRetries();
+      expect(service.requests).toHaveLength(2);
     });
 
     it("angehalten wartet auch die Wiederholung; fortgesetzt kommt sie dran", async () => {

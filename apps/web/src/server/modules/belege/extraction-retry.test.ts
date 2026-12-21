@@ -80,4 +80,9 @@ describe("nextAttempt", () => {
     expect(nextAttempt({ ...doc, extractionStatus: "wartet" }, RETRY)).toBeNull();
     expect(nextAttempt(doc, null)).toBeNull();
   });
+
+  it("nichts, wenn die Höchstzahl inzwischen erreicht ist, etwa weil sie gesenkt wurde", () => {
+    expect(nextAttempt({ ...doc, extractionAttempt: 3 }, RETRY)).toBeNull();
+    expect(nextAttempt({ ...doc, extractionAttempt: 2 }, { minutes: 5, attempts: 2 })).toBeNull();
+  });
 });
