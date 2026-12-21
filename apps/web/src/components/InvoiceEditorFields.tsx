@@ -5,7 +5,7 @@ import { ContactCombobox } from "./ContactCombobox.tsx";
 import { ContactPersonField } from "./ContactPersonField.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
-import { KLEINBETRAG_HINWEIS, kleinbetragOhneAnschrift } from "./InvoiceEditorHinweise.tsx";
+import { KLEINBETRAG_ANSCHRIFT_HINT, kleinbetragOhneAnschrift } from "./InvoiceEditorHinweise.tsx";
 import { InvoiceFactoringFields } from "./InvoiceFactoringFields.tsx";
 import { OutgoingTaxFields } from "./OutgoingTaxFields.tsx";
 import { OHNE_RECHNUNGSDATUM, PaymentMethodFields, PaymentTermField } from "./PaymentMethodFields.tsx";
@@ -47,7 +47,7 @@ export function InvoiceCustomerFields({ editor, territoryDescription }: { editor
         label="Kunde"
         error={error("contact")}
         describedBy={territoryDescription}
-        hint={kleinbetrag ? KLEINBETRAG_HINWEIS : undefined}
+        hint={kleinbetrag ? KLEINBETRAG_ANSCHRIFT_HINT : undefined}
         announceHint={editable}
         className="ek-kunde"
       >

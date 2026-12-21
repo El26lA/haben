@@ -9,7 +9,7 @@ import {
   FORMAT_HINT,
   ForeignCurrencyHint,
   FOREIGN_CURRENCY_DOCS,
-  KLEINBETRAG_HINWEIS,
+  KLEINBETRAG_ANSCHRIFT_HINT,
   kleinbetragOhneAnschrift,
   ServiceHint,
   serviceHintIds,
@@ -202,6 +202,6 @@ describe("Hinweis zur Kleinbetragsrechnung", () => {
   });
 
   it("nennt erst die Folge, dann den Paragrafen", () => {
-    expect(KLEINBETRAG_HINWEIS).toBe("Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig (§ 33 UStDV).");
+    expect(KLEINBETRAG_ANSCHRIFT_HINT).toBe("Die Anschrift des Kunden ist nicht nötig: Bis 250 € genügt eine Kleinbetragsrechnung (§ 33 UStDV).");
   });
 });

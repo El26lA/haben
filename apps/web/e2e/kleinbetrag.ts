@@ -26,7 +26,7 @@ export async function kleinbetragOhneAnschriftPruefen(page: Page) {
   const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
   const platz = hinweisPlatz(kunde);
   await leerOhneAbstand(platz);
-  const text = /^Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig \(§ 33 UStDV\)\.$/;
+  const text = /^Die Anschrift des Kunden ist nicht nötig: Bis 250 € genügt eine Kleinbetragsrechnung \(§ 33 UStDV\)\.$/;
   await hinweisErscheint(platz, () => kundeWaehlen(page, `${name} · Hamburg`), text, [kunde]);
 
   // Über 250 € gilt die Ausnahme nicht: Der Hinweis geht, beim Festschreiben meldet Haben die Anschrift

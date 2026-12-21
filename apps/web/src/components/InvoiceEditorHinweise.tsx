@@ -148,7 +148,7 @@ export function ForeignCurrencyHint({ currencyCode, rateInfo, quote = false }: {
 }
 
 /** Hinweis am Feld „Kunde“, wenn eine Kleinbetragsrechnung ohne vollständige Anschrift auskommt (#3639) */
-export const KLEINBETRAG_HINWEIS = "Kleinbetragsrechnung bis 250 €: Die Anschrift des Kunden ist nicht nötig (§ 33 UStDV).";
+export const KLEINBETRAG_ANSCHRIFT_HINT = "Die Anschrift des Kunden ist nicht nötig: Bis 250 € genügt eine Kleinbetragsrechnung (§ 33 UStDV).";
 
 /**
  * Ob am Kunden der Hinweis zur Kleinbetragsrechnung steht (#3639): Am Kontakt fehlt Straße, PLZ oder Ort, und der Beleg kommt
