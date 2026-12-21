@@ -13,19 +13,9 @@ import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import { describeExtractionError, extractDocument, extractionAvailable, type ExtractedFields } from "./extraction.ts";
 import { KEIN_BELEG_HINWEIS } from "./extraction-schema.ts";
 import { datumAusDateiname, ohneBelegdaten } from "./kein-beleg.ts";
-import { isPaused, type RequestGate } from "./extraction-limits.ts";
-import {
-  enqueue,
-  failExtraction,
-  isRunning,
-  kick,
-  requeueInterrupted,
-  runDueRetries,
-  setExtractionState,
-  startRetries,
-  SYSTEM_ACTOR,
-} from "./extraction-queue.ts";
-import { isTransient } from "./extraction-retry.ts";
+import type { RequestGate } from "./extraction-limits.ts";
+import { enqueue, failExtraction, isRunning, kick, requeueInterrupted, SYSTEM_ACTOR } from "./extraction-queue.ts";
+import { runDueRetries, setExtractionState, startRetries } from "./extraction-queue.ts";
 import { loadFile, sniff } from "../../storage.ts";
 import type { DocumentReference } from "./external-reference.ts";
 import { documentFileProblem } from "./belegdatei.ts";
@@ -252,9 +242,7 @@ async function extractQueued(id: string, gate: RequestGate): Promise<void> {
     });
     await applyFields(SYSTEM_ACTOR, id, fields, "ki", extraction, true, ownInvoice, creditNote);
   } catch (error) {
-    // Angehalten, während die Anfrage auf ihren Platz in den Grenzen wartete: Der Beleg wartet an seinem Platz weiter
-    if (isPaused(error)) await setExtractionState(SYSTEM_ACTOR, id, "wartet", null);
-    else await failExtraction(id, doc.extractionAttempt, describeExtractionError(error), isTransient(error));
+    await failExtraction(id, doc.extractionAttempt, error);
   }
 }
 

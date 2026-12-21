@@ -1,8 +1,9 @@
-import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
-import { limitGate, NO_LIMITS, type ExtractionLimits, type RequestGate, type SentRequest } from "./extraction-limits.ts";
-import { afterFailure, nextAttempt, type RetrySettings } from "./extraction-retry.ts";
+import { describeExtractionError } from "./extraction.ts";
+import { isPaused, limitGate, NO_LIMITS, type ExtractionLimits, type RequestGate, type SentRequest } from "./extraction-limits.ts";
+import { afterFailure, isTransient, nextAttempt, type RetrySettings } from "./extraction-retry.ts";
 import { vorlagegrundlageSql } from "./vorlagegrundlage.ts";
 
 /*
@@ -170,15 +171,20 @@ export async function setExtractionState(actor: string, id: string, status: "feh
   );
 }
 
-/** Eine Auslesung aus der Warteschlange ist gescheitert: Fehler am Beleg, nach einem vorübergehenden der nächste Versuch (#3627) */
-export async function failExtraction(id: string, previousAttempt: number | null, error: string, transient: boolean): Promise<void> {
-  const { attempt, retryAt } = afterFailure(previousAttempt, (await queueSettings()).retry, transient, new Date());
+/**
+ * Eine Auslesung aus der Warteschlange ist gescheitert. Angehalten, während die Anfrage auf ihren Platz in den Grenzen
+ * wartete: Der Beleg wartet an seinem Platz weiter. Sonst steht der Fehler am Beleg, nach einem vorübergehenden mit dem
+ * nächsten Versuch (#3627).
+ */
+export async function failExtraction(id: string, previousAttempt: number | null, error: unknown): Promise<void> {
+  if (isPaused(error)) return setExtractionState(SYSTEM_ACTOR, id, "wartet", null);
+  const { attempt, retryAt } = afterFailure(previousAttempt, (await queueSettings()).retry, isTransient(error), new Date());
   await withActor(SYSTEM_ACTOR, (tx) =>
     tx
       .update(schema.documents)
       .set({
         extractionStatus: "fehler",
-        extractionError: error,
+        extractionError: describeExtractionError(error),
         extractionQueuePosition: null,
         extractionAttempt: attempt,
         extractionRetryAt: retryAt,
@@ -261,18 +267,34 @@ export interface QueueOverview {
   paused: boolean;
 }
 
+/**
+ * Ein Versuch steht aus (#3627): fehlgeschlagen mit Zeitpunkt, nicht festgeschrieben, keine Vorlagegrundlage (die liest
+ * `enqueue` nie neu aus) und unter der Höchstzahl, auch wenn sie seitdem gesenkt wurde. Ohne Einstellung steht keiner aus,
+ * auch wenn ein Zeitpunkt von früher am Beleg steht. Dieselbe Bedingung für Takt, Leiste und Beleg.
+ */
+function retryPending(retry: RetrySettings | null) {
+  const d = schema.documents;
+  if (!retry) return sql`false`;
+  return and(
+    eq(d.extractionStatus, "fehler"),
+    isNotNull(d.extractionRetryAt),
+    isNull(d.lockedAt),
+    sql`not ${vorlagegrundlageSql(d)}`,
+    sql`coalesce(${d.extractionAttempt}, 0) < ${retry.attempts}`,
+  )!;
+}
+
 export async function queueOverview(): Promise<QueueOverview> {
   const { paused, retry } = await queueSettings();
   const d = schema.documents;
-  // Ohne Einstellung steht kein Versuch aus, auch wenn ein Zeitpunkt von früher am Beleg steht
-  const pending = retry ? sql`${d.extractionRetryAt} is not null` : sql`false`;
+  const pending = retryPending(retry);
   const [counts] = await db
     .select({
       waiting: sql<number>`count(*) filter (where ${d.extractionStatus} = 'wartet')::int`,
       running: sql<number>`count(*) filter (where ${d.extractionStatus} = 'laeuft')::int`,
       failed: sql<number>`count(*) filter (where ${d.extractionStatus} = 'fehler' and not (${pending}))::int`,
-      retrying: sql<number>`count(*) filter (where ${d.extractionStatus} = 'fehler' and ${pending})::int`,
-      nextRetryAt: sql<string | null>`min(${d.extractionRetryAt}) filter (where ${d.extractionStatus} = 'fehler' and ${pending})`,
+      retrying: sql<number>`count(*) filter (where ${pending})::int`,
+      nextRetryAt: sql<string | null>`min(${d.extractionRetryAt}) filter (where ${pending})`,
     })
     .from(d)
     // Eine E-Rechnung, deren XML nicht lesbar war, steht auch auf „fehler“, lässt sich aber nicht mit der KI neu auslesen
@@ -289,6 +311,7 @@ export async function queueOverview(): Promise<QueueOverview> {
 
 /** Der nächste Versuch an einem Beleg (#3627), für die Anzeige; null, wenn keiner aussteht */
 export async function nextExtractionAttempt(id: string): Promise<{ attempt: number; of: number; at: Date } | null> {
+  const { retry } = await queueSettings();
   const [doc] = await db
     .select({
       extractionStatus: schema.documents.extractionStatus,
@@ -296,8 +319,8 @@ export async function nextExtractionAttempt(id: string): Promise<{ attempt: numb
       extractionRetryAt: schema.documents.extractionRetryAt,
     })
     .from(schema.documents)
-    .where(and(eq(schema.documents.id, id), isNull(schema.documents.lockedAt)));
-  return doc ? nextAttempt(doc, (await queueSettings()).retry) : null;
+    .where(and(eq(schema.documents.id, id), retryPending(retry)));
+  return doc ? nextAttempt(doc, retry) : null;
 }
 
 /**
@@ -310,7 +333,7 @@ export async function runDueRetries(extract: ExtractQueued): Promise<void> {
   const due = await db
     .select({ id: schema.documents.id })
     .from(schema.documents)
-    .where(and(eq(schema.documents.extractionStatus, "fehler"), isNull(schema.documents.lockedAt), sql`${schema.documents.extractionRetryAt} <= now()`))
+    .where(and(retryPending(retry), lte(schema.documents.extractionRetryAt, sql`now()`)))
     .orderBy(asc(schema.documents.extractionRetryAt), asc(schema.documents.uploadedAt));
   if (due.length === 0) return;
   if (
@@ -323,12 +346,25 @@ export async function runDueRetries(extract: ExtractQueued): Promise<void> {
     await kick(extract);
 }
 
-/** Schaut jede Minute nach fälligen Wiederholungen; einmal je Prozess, nicht mit HABEN_SCHEDULER=off (Tests) */
+/**
+ * Schaut jede Minute nach fälligen Wiederholungen; einmal je Prozess, nicht mit HABEN_SCHEDULER=off (Tests). Ein Takt
+ * wartet, bis die Warteschlange leer ist; solange läuft kein zweiter.
+ */
 export function startRetries(extract: ExtractQueued): void {
   const g = globalThis as { __habenAuslesungWiederholen?: boolean };
   if (g.__habenAuslesungWiederholen || process.env.HABEN_SCHEDULER === "off") return;
   g.__habenAuslesungWiederholen = true;
-  setInterval(() => void runDueRetries(extract).catch((error: unknown) => console.error("Wiederholung der Belegauslesung", error)), 60_000).unref();
+  const stand = { laeuft: false };
+  const takt = () => {
+    if (stand.laeuft) return;
+    stand.laeuft = true;
+    runDueRetries(extract)
+      .catch((error: unknown) => console.error("Wiederholung der Belegauslesung", error))
+      .finally(() => {
+        stand.laeuft = false;
+      });
+  };
+  setInterval(takt, 60_000).unref();
 }
 
 /**

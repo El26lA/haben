@@ -253,7 +253,7 @@ function BelegHinweise({
             {doc.extractionError}
             {/* Nach einem vorübergehenden Fehler (#3627) */}
             {data.naechsterVersuch &&
-              ` Haben liest ihn ${umUhrzeit(data.naechsterVersuch.at)} erneut aus (Versuch ${data.naechsterVersuch.attempt} von ${data.naechsterVersuch.of}).`}
+              ` Haben liest den Beleg ${umUhrzeit(data.naechsterVersuch.at)} erneut aus (Versuch ${data.naechsterVersuch.attempt} von ${data.naechsterVersuch.of}).`}
           </span>
           {gutschrift && inhaber && (
             <button type="button" className="btn btn-sm" disabled={gesperrt} onClick={onGutschrift}>

@@ -38,5 +38,7 @@ export function nextAttempt(
   retry: RetrySettings | null,
 ): { attempt: number; of: number; at: Date } | null {
   if (doc.extractionStatus !== "fehler" || !doc.extractionRetryAt || !retry) return null;
-  return { attempt: (doc.extractionAttempt ?? 0) + 1, of: retry.attempts, at: doc.extractionRetryAt };
+  const attempt = (doc.extractionAttempt ?? 0) + 1;
+  // Wurde die Höchstzahl gesenkt, kommt kein Versuch mehr
+  return attempt > retry.attempts ? null : { attempt, of: retry.attempts, at: doc.extractionRetryAt };
 }

@@ -92,10 +92,13 @@ function stand(queue: QueueOverview): string {
   return teile.join(" · ");
 }
 
-/** Leiste über der Liste; ohne Wartende, Fehlgeschlagene und Markierte steht sie nicht da */
+/**
+ * Leiste über der Liste; ohne Wartende, Fehlgeschlagene und Markierte steht sie nicht da. Ein ausstehender Versuch (#3627)
+ * zählt zur Warteschlange: Anhalten hält auch ihn an.
+ */
 export function AuslesungLeiste({ queue, a }: { queue: QueueOverview; a: Auslesung }) {
-  const warteschlange = queue.waiting + queue.running > 0 || queue.paused;
-  if (!warteschlange && queue.failed + queue.retrying === 0 && a.marked.size === 0) return <NoticeBanner notice={a.notice} />;
+  const warteschlange = queue.waiting + queue.running + queue.retrying > 0 || queue.paused;
+  if (!warteschlange && queue.failed === 0 && a.marked.size === 0) return <NoticeBanner notice={a.notice} />;
   const text = stand(queue);
   return (
     <section className="card auslesung-leiste" aria-label="KI-Auslesung">

@@ -252,7 +252,9 @@ test("Erneut auslesen nach einer Wartezeit (#3627): Einstellung in der Karte, n√
   expect(await axeVerstoesse(page), "Belegliste mit ausstehendem Versuch").toEqual([]);
 
   await zeile("beleg-5.jpg").click();
-  await expect(page.getByRole("status").filter({ hasText: "ausgelastet" })).toContainText(/Haben liest ihn um \d\d:\d\d Uhr erneut aus \(Versuch 2 von 3\)\./);
+  await expect(page.getByRole("status").filter({ hasText: "ausgelastet" })).toContainText(
+    /Haben liest den Beleg um \d\d:\d\d Uhr erneut aus \(Versuch 2 von 3\)\./,
+  );
   expect(await axeVerstoesse(page), "Beleg mit ausstehendem Versuch").toEqual([]);
   ausgelastet.clear();
 });
