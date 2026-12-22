@@ -161,12 +161,12 @@ async function claim(id: string): Promise<boolean> {
 /** Wer im Audit-Log die Auslesung im Hintergrund schreibt */
 export const SYSTEM_ACTOR = "system:auslesung";
 
-/** Fehlgeschlagen oder wieder wartend; nur ein wartender Beleg behält seinen Platz in der Warteschlange */
-export async function setExtractionState(actor: string, id: string, status: "fehler" | "wartet", error: string | null) {
+/** Fehlgeschlagen, ohne Platz in der Warteschlange: eine E-Rechnung, die sich beim Hochladen nicht lesen ließ */
+export async function setExtractionFailed(actor: string, id: string, error: string) {
   await withActor(actor, (tx) =>
     tx
       .update(schema.documents)
-      .set({ extractionStatus: status, extractionError: error, ...(status === "wartet" ? {} : { extractionQueuePosition: null }), updatedAt: new Date() })
+      .set({ extractionStatus: "fehler", extractionError: error, extractionQueuePosition: null, updatedAt: new Date() })
       .where(and(eq(schema.documents.id, id), isNull(schema.documents.lockedAt))),
   );
 }
@@ -174,10 +174,16 @@ export async function setExtractionState(actor: string, id: string, status: "feh
 /**
  * Eine Auslesung aus der Warteschlange ist gescheitert. Angehalten, während die Anfrage auf ihren Platz in den Grenzen
  * wartete: Der Beleg wartet an seinem Platz weiter. Sonst steht der Fehler am Beleg, nach einem vorübergehenden mit dem
- * nächsten Versuch (#3627).
+ * nächsten Versuch (#3627). Ein inzwischen von Hand gespeicherter Beleg (nicht mehr auf „läuft“) bleibt, wie er ist.
  */
 export async function failExtraction(id: string, previousAttempt: number | null, error: unknown): Promise<void> {
-  if (isPaused(error)) return setExtractionState(SYSTEM_ACTOR, id, "wartet", null);
+  const running = and(eq(schema.documents.id, id), eq(schema.documents.extractionStatus, "laeuft"), isNull(schema.documents.lockedAt));
+  if (isPaused(error)) {
+    await withActor(SYSTEM_ACTOR, (tx) =>
+      tx.update(schema.documents).set({ extractionStatus: "wartet", extractionError: null, updatedAt: new Date() }).where(running),
+    );
+    return;
+  }
   const { attempt, retryAt } = afterFailure(previousAttempt, (await queueSettings()).retry, isTransient(error), new Date());
   await withActor(SYSTEM_ACTOR, (tx) =>
     tx
@@ -190,7 +196,7 @@ export async function failExtraction(id: string, previousAttempt: number | null,
         extractionRetryAt: retryAt,
         updatedAt: new Date(),
       })
-      .where(and(eq(schema.documents.id, id), isNull(schema.documents.lockedAt))),
+      .where(running),
   );
 }
 

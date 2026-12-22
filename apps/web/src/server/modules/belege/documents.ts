@@ -15,7 +15,7 @@ import { KEIN_BELEG_HINWEIS } from "./extraction-schema.ts";
 import { datumAusDateiname, ohneBelegdaten } from "./kein-beleg.ts";
 import type { RequestGate } from "./extraction-limits.ts";
 import { enqueue, failExtraction, isRunning, kick, requeueInterrupted, SYSTEM_ACTOR } from "./extraction-queue.ts";
-import { runDueRetries, setExtractionState, startRetries } from "./extraction-queue.ts";
+import { runDueRetries, setExtractionFailed, startRetries } from "./extraction-queue.ts";
 import { loadFile, sniff } from "../../storage.ts";
 import type { DocumentReference } from "./external-reference.ts";
 import { documentFileProblem } from "./belegdatei.ts";
@@ -73,6 +73,8 @@ async function applyFields(
   await withActor(actor, async (tx) => {
     const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
     if (!doc || doc.lockedAt) return;
+    // Während der Auslesung von Hand gespeichert (#3627): Was dort steht, gilt
+    if (extractedBy === "ki" && doc.extractionStatus !== "laeuft") return;
     // Eine Vorlagegrundlage wird nicht neu ausgelesen (#3386): Der Hinweis „angekündigter Abschlag“/„Kein Beleg?“ und die
     // Sperre bleiben, wie sie sind; die Auslesung gilt trotzdem als beendet, sonst bliebe der Beleg auf „läuft“ gesperrt
     if (await vorlagegrundlageInTx(tx, id)) {
@@ -306,7 +308,7 @@ export async function uploadDocument(
     } catch (error) {
       if (type.kind === "xml") {
         // Meldungen für den Nutzer übernehmen; Interna wie Datenbankfehler gehören ins Server-Log
-        await setExtractionState(actor, id, "fehler", userMessage(error) ?? describeExtractionError(error));
+        await setExtractionFailed(actor, id, userMessage(error) ?? describeExtractionError(error));
         return { id, duplicate: false };
       }
     }
