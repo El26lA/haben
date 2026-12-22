@@ -85,6 +85,30 @@ test("Rechnung: Griff mit der Tastatur, benannt und mit Wert; am Handy und ohne 
   await expect(griff(page)).toHaveCount(0);
 });
 
+test("Rechnung: Klick ohne Ziehen, Ziehen mit der rechten Taste und Strg+Pfeil merken sich keine Breite", async ({ page }) => {
+  const gemerkt = () => page.evaluate(() => localStorage.getItem("haben-vorschau-breite"));
+  await gehe(page, "/rechnungen/neu");
+  const box = (await griff(page).locator(".preview-splitter-grip").boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.up();
+  await bilder(page);
+  expect(await gemerkt(), "Klick").toBeNull();
+
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(x - 40, y, { steps: 4 });
+  await page.mouse.up({ button: "right" });
+  await bilder(page);
+  expect(await gemerkt(), "rechte Taste").toBeNull();
+
+  await griff(page).focus();
+  await page.keyboard.press("Control+ArrowLeft");
+  await bilder(page);
+  expect(await gemerkt(), "Strg+Pfeil").toBeNull();
+});
+
 test("Rechnung am Tablet quer: Der Griff ist mit dem Finger 24 px breit, mit der Maus so breit wie der Abstand", async ({ page, browser }) => {
   await gehe(page, "/rechnungen/neu");
   expect(await breite(griff(page))).toBe(16);
