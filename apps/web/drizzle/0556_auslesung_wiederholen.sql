@@ -3,6 +3,9 @@
 SELECT set_config('haben.actor', 'system:migration', true);
 --> statement-breakpoint
 SELECT haben_migration_begin();--> statement-breakpoint
+-- 0555 ändert company in derselben Transaktion; solange der aufgeschobene Trigger dazu aussteht, lehnt PostgreSQL ALTER TABLE ab
+SET CONSTRAINTS company_transition_complete IMMEDIATE;--> statement-breakpoint
+SET CONSTRAINTS company_transition_complete DEFERRED;--> statement-breakpoint
 ALTER TABLE "company" ADD COLUMN "extraction_retry_minutes" smallint;--> statement-breakpoint
 ALTER TABLE "company" ADD COLUMN "extraction_retry_attempts" smallint;--> statement-breakpoint
 ALTER TABLE "documents" ADD COLUMN "extraction_attempt" smallint;--> statement-breakpoint
