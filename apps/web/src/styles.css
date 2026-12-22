@@ -1615,6 +1615,11 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 .preview-splitter-grip { position: sticky; top: calc(50vh - 20px); display: block; width: 4px; height: 40px; margin-inline: auto; border: 2px solid var(--muted); border-radius: 2px; }
 .preview-splitter:is(:hover, :active) > .preview-splitter-grip { border-color: var(--accent); }
 .preview-splitter:focus-visible { outline: none; }
+/* Mit dem Finger 24 px wie jede Trefferfläche (WCAG 2.5.8); mit der Maus läge das Mehr über der Scrollleiste des Belegs */
+@media (pointer: coarse) {
+  .preview-splitter { left: -20px; width: 24px; z-index: 1; }
+  .preview-layout-file > .preview-splitter { left: auto; right: -20px; }
+}
 .preview-splitter:focus-visible > .preview-splitter-grip { border-color: var(--focus); outline: 2px solid var(--focus); outline-offset: 2px; }
 /* Vergrößert füllt das PDF die Überblendung */
 .preview-dialog-body:has(> .pdf-vorschau) { display: flex; flex-direction: column; }

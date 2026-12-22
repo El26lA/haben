@@ -22,6 +22,8 @@ export function usePreviewShare(config: PreviewConfig) {
   return { share, setShare, save };
 }
 
+const shareOf = (pane: HTMLElement, width: number, { gap }: PreviewConfig) => pane.getBoundingClientRect().width / (width - gap);
+
 /**
  * Griff zwischen Formular und angehefteter Vorschau (#3618), Muster „Window Splitter“ der WAI-ARIA APG: ziehen oder
  * Pfeiltasten, Doppelklick oder Enter für die Breite ab Werk. Der Wert ist der Anteil der Vorschau in Prozent. Gemessen
@@ -48,10 +50,11 @@ export function PreviewSplitter({
   const [percent, setPercent] = useState({ now: 0, min: 0, max: 0 });
 
   const measure = () => {
-    const pane = document.getElementById(paneId)?.getBoundingClientRect();
+    const pane = document.getElementById(paneId);
     const layout = layoutRef.current?.getBoundingClientRect();
     if (!pane || !layout) return null;
-    return { layout, edge: side === "links" ? pane.right : pane.left, share: pane.width / (layout.width - config.gap) };
+    const { left, right } = pane.getBoundingClientRect();
+    return { layout, edge: side === "links" ? right : left, share: shareOf(pane, layout.width, config) };
   };
 
   useEffect(() => {
@@ -62,7 +65,7 @@ export function PreviewSplitter({
       const width = layout.getBoundingClientRect().width;
       const { min, max } = shareBounds(width, config);
       const whole = (share: number) => Math.round(share * 100);
-      setPercent({ now: whole(pane.getBoundingClientRect().width / (width - config.gap)), min: whole(min), max: whole(max) });
+      setPercent({ now: whole(shareOf(pane, width, config)), min: whole(min), max: whole(max) });
     };
     const observer = new ResizeObserver(update);
     observer.observe(pane);
@@ -77,7 +80,7 @@ export function PreviewSplitter({
     drag.current = { offset: e.clientX - at.edge, share: null };
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
-    const at = measure();
+    const at = drag.current && measure();
     if (!drag.current || !at) return;
     const edge = e.clientX - drag.current.offset;
     const pane = side === "links" ? edge - at.layout.left : at.layout.right - edge;

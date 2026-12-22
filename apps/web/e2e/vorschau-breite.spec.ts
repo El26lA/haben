@@ -85,6 +85,15 @@ test("Rechnung: Griff mit der Tastatur, benannt und mit Wert; am Handy und ohne 
   await expect(griff(page)).toHaveCount(0);
 });
 
+test("Rechnung am Tablet quer: Der Griff ist mit dem Finger 24 px breit, mit der Maus so breit wie der Abstand", async ({ page, browser }) => {
+  await gehe(page, "/rechnungen/neu");
+  expect(await breite(griff(page))).toBe(16);
+  const tablet = await browser.newPage({ storageState: SESSION, viewport: { width: 1470, height: 900 }, hasTouch: true, isMobile: true });
+  await gehe(tablet, "/rechnungen/neu");
+  expect(await breite(griff(tablet))).toBe(24);
+  await tablet.close();
+});
+
 test("Beleg: eingepasst wächst er mit, bleibt beim nächsten Beleg und hält die Mindestbreiten im schmaleren Fenster", async ({ page, browser }) => {
   const oeffnen = async (name: string) => {
     await gehe(page, "/belege");
@@ -113,6 +122,11 @@ test("Beleg: eingepasst wächst er mit, bleibt beim nächsten Beleg und hält di
 
   // So breit wie möglich gemerkt, dann das Fenster schmaler: Das Formular behält 540 px
   await griff(page).focus();
+  // Am Griff verschieben die Pfeile die Grenze; sonst wechseln sie auf dieser Seite den Beleg
+  const url = page.url();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => breite(beleg(page))).toBeLessThan(gewaehlt - 5);
+  expect(page.url()).toBe(url);
   await page.keyboard.press("End");
   await page.setViewportSize({ width: 1240, height: LAPTOP.height });
   await expect.poll(() => breite(page.locator(".preview-layout > .stack")).then(Math.round)).toBe(540);
@@ -125,8 +139,8 @@ test("Beleg: eingepasst wächst er mit, bleibt beim nächsten Beleg und hält di
   await page.setViewportSize(LAPTOP);
   for (const name of DATEIEN) {
     await oeffnen(name);
-    const url = page.url();
+    const offen = page.url();
     await belegLoeschen(page);
-    await page.waitForURL((u) => u.href !== url);
+    await page.waitForURL((u) => u.href !== offen);
   }
 });

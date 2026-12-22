@@ -116,8 +116,8 @@ export function previewColumns(share: number | null, { formMinWidth, previewMinW
 
 /**
  * Tasten des Griffs nach dem Muster „Window Splitter“ der WAI-ARIA APG (https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/):
- * Die Pfeile verschieben die Grenze in ihre Richtung, Pos1 und Ende gehen an die Grenzen. Enter stellt wie der Doppelklick
- * die Breite ab Werk wieder her (null). undefined: keine Taste des Griffs.
+ * Die Pfeile verschieben die Grenze in ihre Richtung, Pos1 und Ende gehen an die Grenzen. Anders als dort
+ * klappt Enter nichts zu (dafür gibt es „Ausblenden“), sondern stellt wie der Doppelklick die Breite ab Werk her (null). undefined: keine Taste des Griffs.
  */
 export function shareForKey(key: string, share: number, width: number, config: PreviewConfig, side: PreviewSide): number | null | undefined {
   const wider = side === "links" ? "ArrowRight" : "ArrowLeft";
