@@ -352,5 +352,39 @@ describe.skipIf(!testDatabaseUrl)("Warteschlange der KI-Auslesung (Postgres)", (
       expect(await statusOf(id)).toMatchObject({ extractionStatus: "fehler", extractionAttempt: 1, extractionRetryAt: null });
       expect(service.requests).toHaveLength(1);
     });
+
+    // Das Formular eines fehlgeschlagenen Belegs fragt nicht nach und bleibt offen, während die Wiederholung von selbst
+    // anläuft; der Server muss das Speichern deshalb selbst schützen (sicherheit-pruefen)
+    const vonHand = { supplierName: "Baumarkt Lindenhof", invoiceNumber: "K-17", extractionRetryAt: null };
+
+    it("von Hand gespeichert, während die Wiederholung in der Warteschlange steht: Die KI überschreibt nichts", async () => {
+      await wiederholen(5, 3);
+      service.reply((_, index) => (index === 0 ? ausgelastet() : { body: completion(JSON.stringify(ANSWER)) }));
+      const { id } = await documents.uploadDocument(actor, jpeg(1));
+      await faellig(id);
+      expect(await queue.enqueue(queue.SYSTEM_ACTOR, [id], { retry: true })).toBe(1);
+
+      await documents.updateDocument(actor, id, VON_HAND);
+      await documents.resumeExtractionQueue();
+      expect(await statusOf(id)).toMatchObject(vonHand);
+      expect(service.requests).toHaveLength(1);
+    });
+
+    it.each([
+      ["die Antwort", () => ({ body: completion(JSON.stringify(ANSWER)) })],
+      ["ein weiterer Fehlschlag", ausgelastet],
+    ])("von Hand gespeichert, während die Wiederholung läuft: %s ändert den Beleg nicht mehr", async (_, antwort) => {
+      await wiederholen(5, 3);
+      service.reply(ausgelastet);
+      const { id } = await documents.uploadDocument(actor, jpeg(1));
+      await faellig(id);
+      service.reply(async () => {
+        await documents.updateDocument(actor, id, VON_HAND);
+        return antwort();
+      });
+      await documents.runDueExtractionRetries();
+      expect(service.requests).toHaveLength(2);
+      expect(await statusOf(id)).toMatchObject(vonHand);
+    });
   });
 });
