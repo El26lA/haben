@@ -8,7 +8,7 @@ ALTER TABLE "company" ADD COLUMN "extraction_retry_attempts" smallint;--> statem
 ALTER TABLE "documents" ADD COLUMN "extraction_attempt" smallint;--> statement-breakpoint
 ALTER TABLE "documents" ADD COLUMN "extraction_retry_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "company" ADD CONSTRAINT "company_extraction_retry" CHECK (("company"."extraction_retry_minutes" is null and "company"."extraction_retry_attempts" is null) or ("company"."extraction_retry_minutes" between 1 and 1440 and "company"."extraction_retry_attempts" between 2 and 10));--> statement-breakpoint
--- Neue Spalten an documents: Format 5 liest sie, mit denselben Teilen wie Format 4 (0541). Festgeschriebene Belege behalten
+-- Neue Spalten an documents: Format 6 liest sie, mit denselben Teilen wie Format 5 (0554). Festgeschriebene Belege behalten
 -- NULL; ihre Siegel bleiben im bisherigen Format (docs/entwicklung.md, Versiegelte Tabellen ändern).
 DO $$
 DECLARE
@@ -16,8 +16,8 @@ DECLARE
     jsonb_build_object('tabelle', 'document_amounts', 'fk', 'document_id', 'reihenfolge', jsonb_build_array('id')),
     jsonb_build_object('tabelle', 'document_splits', 'fk', 'document_id', 'reihenfolge', jsonb_build_array('position'))));
 BEGIN
-  EXECUTE haben_seal_builder_sql('haben_doc_documents_5', spec);
-  PERFORM haben_seal_format('documents', 'haben_doc_documents_5', haben_seal_paths('documents', spec));
+  EXECUTE haben_seal_builder_sql('haben_doc_documents_6', spec);
+  PERFORM haben_seal_format('documents', 'haben_doc_documents_6', haben_seal_paths('documents', spec));
 END;
 $$;
 --> statement-breakpoint
