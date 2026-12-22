@@ -216,6 +216,16 @@ describe.skipIf(!testDatabaseUrl)("Warteschlange der KI-Auslesung (Postgres)", (
     /** Wie nach Ablauf der Wartezeit: Der nächste Versuch ist fällig */
     const faellig = (id: string) => sql`update documents set extraction_retry_at = now() - interval '1 second' where id = ${id}`;
 
+    it("Wartezeit und Höchstzahl stehen nur zusammen in der Datenbank, auch am Formular vorbei", async () => {
+      for (const [minuten, versuche] of [
+        [5, null],
+        [null, 3],
+      ] as const)
+        await expect(sql`update company set extraction_retry_minutes = ${minuten}, extraction_retry_attempts = ${versuche}`).rejects.toThrow(
+          /company_extraction_retry/,
+        );
+    });
+
     it("„ausgelastet“: Fehler am Beleg, der nächste Versuch nach der Wartezeit, zu sehen am Beleg und im Überblick", async () => {
       await wiederholen(5, 3);
       service.reply(ausgelastet);
