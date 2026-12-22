@@ -1,5 +1,5 @@
 {
-  "id": "741085b6-00b2-43cb-9a16-ac34213ba967",
+  "id": "500142f1-3e53-4b72-b15e-3ae79d56ff3a",
   "prevId": "a38755c6-48a6-4eaf-9699-6ed4a05ad88d",
   "version": "7",
   "dialect": "postgresql",
@@ -5311,6 +5311,13 @@
           "notNull": true,
           "default": "''"
         },
+        "belegtexte": {
+          "name": "belegtexte",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
         "skonto": {
           "name": "skonto",
           "type": "jsonb",
@@ -5651,18 +5658,6 @@
           "notNull": true,
           "default": 4
         },
-        "extraction_retry_minutes": {
-          "name": "extraction_retry_minutes",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "extraction_retry_attempts": {
-          "name": "extraction_retry_attempts",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -5700,10 +5695,6 @@
         "company_extraction_max_parallel": {
           "name": "company_extraction_max_parallel",
           "value": "\"company\".\"extraction_max_parallel\" between 1 and 20"
-        },
-        "company_extraction_retry": {
-          "name": "company_extraction_retry",
-          "value": "(\"company\".\"extraction_retry_minutes\" is null and \"company\".\"extraction_retry_attempts\" is null) or (\"company\".\"extraction_retry_minutes\" is not null and \"company\".\"extraction_retry_attempts\" is not null and \"company\".\"extraction_retry_minutes\" between 1 and 1440 and \"company\".\"extraction_retry_attempts\" between 2 and 10)"
         },
         "company_wirtschaftsjahr_beginn": {
           "name": "company_wirtschaftsjahr_beginn",
@@ -8796,18 +8787,6 @@
         "extraction_queue_position": {
           "name": "extraction_queue_position",
           "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "extraction_attempt": {
-          "name": "extraction_attempt",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "extraction_retry_at": {
-          "name": "extraction_retry_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
