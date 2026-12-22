@@ -318,7 +318,7 @@ export const company = pgTable(
     check("company_extraction_max_parallel", sql`${t.extractionMaxParallel} between 1 and 20`),
     check(
       "company_extraction_retry",
-      sql`(${t.extractionRetryMinutes} is null and ${t.extractionRetryAttempts} is null) or (${t.extractionRetryMinutes} between 1 and 1440 and ${t.extractionRetryAttempts} between 2 and 10)`,
+      sql`(${t.extractionRetryMinutes} is null and ${t.extractionRetryAttempts} is null) or (${t.extractionRetryMinutes} is not null and ${t.extractionRetryAttempts} is not null and ${t.extractionRetryMinutes} between 1 and 1440 and ${t.extractionRetryAttempts} between 2 and 10)`,
     ),
     check("company_wirtschaftsjahr_beginn", sql`${t.wirtschaftsjahrBeginn} between 1 and 12`),
     check("company_mindestbestand", sql`${t.mindestbestand} >= 0`),

@@ -1,5 +1,5 @@
 {
-  "id": "b564c7b7-9021-422e-b87e-977dbd4d393e",
+  "id": "741085b6-00b2-43cb-9a16-ac34213ba967",
   "prevId": "a38755c6-48a6-4eaf-9699-6ed4a05ad88d",
   "version": "7",
   "dialect": "postgresql",
@@ -5703,7 +5703,7 @@
         },
         "company_extraction_retry": {
           "name": "company_extraction_retry",
-          "value": "(\"company\".\"extraction_retry_minutes\" is null and \"company\".\"extraction_retry_attempts\" is null) or (\"company\".\"extraction_retry_minutes\" between 1 and 1440 and \"company\".\"extraction_retry_attempts\" between 2 and 10)"
+          "value": "(\"company\".\"extraction_retry_minutes\" is null and \"company\".\"extraction_retry_attempts\" is null) or (\"company\".\"extraction_retry_minutes\" is not null and \"company\".\"extraction_retry_attempts\" is not null and \"company\".\"extraction_retry_minutes\" between 1 and 1440 and \"company\".\"extraction_retry_attempts\" between 2 and 10)"
         },
         "company_wirtschaftsjahr_beginn": {
           "name": "company_wirtschaftsjahr_beginn",
